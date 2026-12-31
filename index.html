@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resume Match Card</title>
+<style>
+:root{--bg:#0e1424;--card:#172038;--ink:#eef2ff;--mut:#9fb0d6;--ok:#3ddc97;--warn:#ffcf4a;--bad:#ff6b6b;--acc:#5aa9ff}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink);padding:20px;display:flex;justify-content:center}
+.wrap{width:100%;max-width:900px}h1{margin:6px 0}p{color:var(--mut);line-height:1.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+textarea{width:100%;height:220px;background:var(--card);color:var(--ink);border:1px solid #2b3a63;border-radius:12px;padding:12px;font:inherit;resize:vertical}
+label{font-weight:600;font-size:14px}button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:13px 20px;background:var(--acc);color:#07101f;font-weight:700;margin-top:12px}
+button.sec{background:#26345c;color:var(--ink);margin-left:8px}
+.priv{background:#12302a;border:1px solid #1f5b4a;color:#b8f2dc;border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+#out{display:none;margin-top:20px}.score{font-size:64px;font-weight:800}.row{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.chips span{padding:5px 11px;border-radius:20px;font-size:14px}
+.ok span{background:#15402f;color:#9af0c4}.miss span{background:#4a2020;color:#ffb3b3}
+.note{font-size:13px;color:var(--mut);margin-top:14px}h3{margin:14px 0 4px}
+</style></head><body><div class="wrap">
+<h1>Resume Match Card</h1><p>Paste a job description and your resume. See which of the job's keywords your resume already has, which it is missing, and download a score card.</p>
+<div class="priv"><b>Private by design:</b> everything runs in your browser. Your resume and the job text are never uploaded or stored. The share card shows only the score, not your resume.</div>
+<div class="grid"><div><label for="jd">Job description</label><textarea id="jd" placeholder="Paste the job description here"></textarea></div>
+<div><label for="cv">Your resume (plain text)</label><textarea id="cv" placeholder="Paste your resume text here"></textarea></div></div>
+<button id="go">Check match</button><button class="sec" id="demo">Try an example</button>
+<div id="out"><div class="row"><div class="score" id="sc"></div><div><b id="lab"></b><br><span id="cnt" style="color:var(--mut)"></span></div></div>
+<h3>Keywords you have</h3><div class="chips ok" id="have"></div>
+<h3>Keywords missing from your resume</h3><div class="chips miss" id="miss"></div>
+<p id="tips"></p><button id="dl">Download score card</button>
+<p class="note"><b>What this is:</b> a keyword overlap check. It looks for the job's most important words in your resume. It is not how any company's applicant tracking system actually ranks you, and a high score does not mean you are a strong candidate. Only add a missing keyword if it is true for you.</p></div>
+</div>
+<script>
+const STOP=new Set(("a an the and or of to in for with on at by from as is are was were be been being this that these those it its you your we our they their will can may must should would could shall have has had do does did not no yes if then than so such into over under about across per via etc using use used work working works role roles team teams candidate candidates ability able strong good great excellent plus preferred required requirements responsibilities responsibility qualification qualifications skill skills knowledge understanding experience experiences year years month months job position company looking join help helping support make making build building new including include includes within across both also well other more most any all each who whom whose what which where when while how etc own part full time ensure ensuring provide providing high level data hiring essential seeking responsible opportunity").split(" "));
+// Phrases and tools that are worth matching as a unit
+const PHRASES=["machine learning","deep learning","data science","data analysis","data analytics","data structures","data engineering","data visualization","natural language processing","computer vision","neural networks","time series","statistical analysis","feature engineering","power bi","rest api","rest apis","version control","unit testing","problem solving","communication skills","object oriented","design patterns","cloud computing","big data","ci/cd","a/b testing","web development","software development","software engineering","project management"];
+const TOOLS=new Set("python java javascript typescript c c++ c# go rust sql mysql postgresql postgres mongodb sqlite oracle nosql excel tableau powerbi pandas numpy scipy sklearn scikit-learn tensorflow keras pytorch matplotlib seaborn plotly spark hadoop kafka airflow dbt aws azure gcp docker kubernetes git github linux bash flask django fastapi streamlit react node nodejs html css api apis etl nlp llm llms opencv jupyter agile scrum jira r matlab".split(" "));
+const norm=t=>t.toLowerCase().replace(/\banaly[sz](e|es|ed|ing|is)\b/g,"analyze").replace(/power\s*bi/g,"power bi").replace(/node\.js/g,"nodejs").replace(/scikit learn/g,"scikit-learn").replace(/[^a-z0-9+#/\-\s]/g," ");
+const stem=w=>w.length>4&&w.endsWith("ies")?w.slice(0,-3)+"y":(w.length>3&&w.endsWith("s")&&!w.endsWith("ss")?w.slice(0,-1):w);
+function terms(text){const t=norm(text),found=new Map();
+ for(const p of PHRASES){const re=new RegExp("\\b"+p.replace(/[+/]/g,"\\$&")+"\\b","g");const m=t.match(re);if(m)found.set(p,{n:m.length,kind:"phrase"})}
+ const inPhrase=new Set();for(const p of found.keys())p.split(" ").forEach(w=>inPhrase.add(stem(w)));
+ for(const raw of t.split(/\s+/)){const w=raw.replace(/^[-/]+|[-/]+$/g,"");if(!w||w.length<2&&w!=="c"&&w!=="r")continue;
+  const s=stem(w);if(STOP.has(w)||STOP.has(s)||/^\d+$/.test(w))continue;if(inPhrase.has(s)&&!TOOLS.has(w)&&!TOOLS.has(s))continue;
+  const isTool=TOOLS.has(w)||TOOLS.has(s);if(!isTool&&w.length<4)continue;
+  const key=isTool?(TOOLS.has(w)?w:s):s;const e=found.get(key)||{n:0,kind:isTool?"tool":"word"};e.n++;found.set(key,e)}
+ return found}
+function analyse(jd,cv){
+ const J=terms(jd),CV=norm(cv);const cvTerms=terms(cv);
+ // weight: tools and phrases count double, repeated words count more (capped)
+ const items=[...J].map(([k,e])=>({k,w:(e.kind==="word"?1:2)*Math.min(e.n,3),kind:e.kind}))
+  .sort((a,b)=>b.w-a.w||a.k.localeCompare(b.k)).slice(0,30);
+ const cvWords=new Set(CV.split(/\s+/).map(stem));
+ const has=k=>cvTerms.has(k)||(k.includes(" ")&&(new RegExp("\\b"+k.replace(/[+/]/g,"\\$&")+"\\b").test(CV)||(c=>c.length===1&&cvWords.has(stem(c[0])))(k.split(" ").filter(w=>!STOP.has(w)&&!STOP.has(stem(w))))));
+ const hit=items.filter(i=>has(i.k)),miss=items.filter(i=>!has(i.k));
+ const tot=items.reduce((s,i)=>s+i.w,0),got=hit.reduce((s,i)=>s+i.w,0);
+ return {score:tot?Math.round(100*got/tot):0,hit,miss,total:items.length}}
+const $=id=>document.getElementById(id);let last;
+function label(s){return s>=75?"Strong keyword overlap":s>=50?"Decent overlap, room to improve":s>=25?"Low overlap":"Very little overlap"}
+function render(r){last=r;$("out").style.display="block";$("sc").textContent=r.score+"%";$("sc").style.color=r.score>=75?"var(--ok)":r.score>=50?"var(--warn)":"var(--bad)";
+ $("lab").textContent=label(r.score);$("cnt").textContent=r.hit.length+" of "+r.total+" top job keywords found";
+ const chip=a=>a.length?a.map(i=>"<span></span>").join(""):"";const fill=(el,a)=>{el.innerHTML="";if(!a.length){el.textContent="None";return}a.forEach(i=>{const s=document.createElement("span");s.textContent=i.k;el.appendChild(s)})};
+ fill($("have"),r.hit);fill($("miss"),r.miss.slice(0,12));
+ $("tips").textContent=r.miss.length?"Next step: for each missing keyword that is genuinely true for you, add it with a real example (a project, course or task), not just a list of words.":"Every top keyword appears in your resume."}
+$("go").onclick=()=>{if(!$("jd").value.trim()||!$("cv").value.trim()){alert("Paste both the job description and your resume.");return}render(analyse($("jd").value,$("cv").value))};
+$("demo").onclick=()=>{$("jd").value="We are hiring a Data Analyst. You will use SQL and Python (pandas, numpy) to analyse customer data, build dashboards in Power BI or Tableau, and run A/B testing. Experience with machine learning, statistics and strong communication skills is a plus. Knowledge of Git and AWS preferred. SQL is essential.";
+ $("cv").value="M.Tech student. Built a churn prediction project in Python with pandas, scikit-learn and a Flask API. Wrote SQL queries with window functions and CTEs for an e-commerce analytics project. Used Git and GitHub. Strong communication and teamwork.";render(analyse($("jd").value,$("cv").value))};
+$("dl").onclick=()=>{const r=last,W=1080,H=1080,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+ const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#1b2a52");g.addColorStop(1,"#0b1020");x.fillStyle=g;x.fillRect(0,0,W,H);x.textAlign="center";
+ x.fillStyle="#5aa9ff";x.font="700 36px system-ui,Arial";x.fillText("MY RESUME KEYWORD MATCH",W/2,120);
+ const col=r.score>=75?"#3ddc97":r.score>=50?"#ffcf4a":"#ff6b6b";x.fillStyle=col;x.font="800 280px system-ui,Arial";x.fillText(r.score+"%",W/2,490);
+ x.fillStyle="#eef2ff";x.font="600 46px system-ui,Arial";x.fillText(label(r.score),W/2,590);
+ x.fillStyle="#9fb0d6";x.font="500 38px system-ui,Arial";x.fillText(r.hit.length+" of "+r.total+" top job keywords found",W/2,670);
+ x.fillStyle="#26345c";x.fillRect(140,740,800,26);x.fillStyle=col;x.fillRect(140,740,8*r.score,26);
+ x.fillStyle="#9fb0d6";x.font="500 28px system-ui,Arial";x.fillText("Keyword overlap check. Not an ATS ranking or a hiring prediction.",W/2,960);
+ c.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="resume-match-card.png";a.click()})};
+window.__t={analyse,terms};
+</script></body></html>
